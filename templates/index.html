@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Генератор математических задач</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 60px auto; color: #222; }
+  h1 { font-size: 1.4rem; }
+  label { display: block; margin-top: 16px; font-weight: 600; }
+  input, select { font-size: 1rem; padding: 6px 10px; width: 100%; box-sizing: border-box; margin-top: 4px; }
+  button { margin-top: 24px; padding: 10px 20px; font-size: 1rem; cursor: pointer; }
+  p.hint { color: #666; font-size: 0.9rem; margin: 4px 0 0; }
+  fieldset { border: 1px solid #ddd; border-radius: 6px; margin-top: 16px; padding: 10px 14px; }
+  fieldset legend { font-weight: 600; padding: 0 4px; }
+  .story-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .story-row input { width: auto; margin: 0; }
+  .story-row label { margin: 0; font-weight: normal; display: inline; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <h1>Генератор математических задач</h1>
+  <form action="/generate" method="get">
+    <fieldset>
+      <legend>Темы (можно выбрать несколько — для контрольной сразу по нескольким темам)</legend>
+      {% for t in themes %}
+      <div class="story-row">
+        <input type="checkbox" id="theme-{{ t }}" name="theme" value="{{ t }}"
+               class="theme-checkbox" {{ "checked" if t == default_theme else "" }}>
+        <label for="theme-{{ t }}">{{ theme_labels.get(t, t) }}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+
+    <label for="seed">Seed (можно оставить пустым — сгенерируется случайно)</label>
+    <input type="text" id="seed" name="seed" placeholder="например, class-9a-var1">
+    <p class="hint">Один и тот же seed всегда даёт один и тот же вариант задач.</p>
+
+    <label for="count">Количество задач</label>
+    <input type="number" id="count" name="count" value="10" min="1">
+
+    <div id="difficulty-block" class="hidden">
+      <label for="difficulty">Сложность</label>
+      <select id="difficulty" name="difficulty">
+        {% for key, label in difficulty_labels.items() %}
+        <option value="{{ key }}" {{ "selected" if key == default_difficulty else "" }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% for theme_key, stories in theme_stories.items() %}
+    <fieldset class="stories-block hidden" data-theme="{{ theme_key }}">
+      <legend>{{ theme_labels.get(theme_key, theme_key) }} — какие сюжеты включить</legend>
+      <p class="hint">Ничего не отмечено — используются все.</p>
+      {% for idx, label in stories %}
+      <div class="story-row">
+        <input type="checkbox" id="story-{{ theme_key }}-{{ idx }}" name="stories_{{ theme_key }}" value="{{ idx }}"
+               data-theme="{{ theme_key }}">
+        <label for="story-{{ theme_key }}-{{ idx }}">{{ label }}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+
+    <button type="submit">Сгенерировать</button>
+  </form>
+
+  <script>
+    var difficultyThemes = {{ difficulty_themes | tojson }};
+    var themeCheckboxes = document.querySelectorAll('.theme-checkbox');
+    var difficultyBlock = document.getElementById('difficulty-block');
+    var storyBlocks = document.querySelectorAll('.stories-block');
+
+    function selectedThemes() {
+      return Array.prototype.filter.call(themeCheckboxes, function (cb) { return cb.checked; })
+                  .map(function (cb) { return cb.value; });
+    }
+
+    function syncVisibility() {
+      var selected = selectedThemes();
+      var showDifficulty = selected.some(function (t) { return difficultyThemes.indexOf(t) !== -1; });
+      difficultyBlock.classList.toggle('hidden', !showDifficulty);
+
+      // каждый блок сюжетов показывается независимо, если его тема
+      // отмечена — можно настраивать сюжеты сразу у нескольких тем
+      storyBlocks.forEach(function (block) {
+        var match = selected.indexOf(block.dataset.theme) !== -1;
+        block.classList.toggle('hidden', !match);
+        block.querySelectorAll('input[type=checkbox]').forEach(function (cb) {
+          cb.disabled = !match;
+        });
+      });
+    }
+
+    themeCheckboxes.forEach(function (cb) { cb.addEventListener('change', syncVisibility); });
+    syncVisibility();
+  </script>
+</body>
+</html>

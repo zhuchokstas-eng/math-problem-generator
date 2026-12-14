@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+.playwright-mcp/
+generated/
+flask.log
+
+# C++ build artifact — rebuild with: g++ -O2 -o program main.cpp
+program
+
+# scratch LaTeX/debug output from manual engine runs
+.output.tex
+output.aux
+output.log
+output.pdf
+output.tex
+
+# personal / unrelated files, not part of the project
+*.pptx
+*.pdf
+.env

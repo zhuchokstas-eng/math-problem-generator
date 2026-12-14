@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Чат с ИИ</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; color: #222; }
+  h1 { font-size: 1.3rem; }
+  a.back { color: #2b6cb0; text-decoration: none; font-size: 0.9rem; }
+  #log { border: 1px solid #ddd; border-radius: 6px; padding: 12px; height: 60vh; overflow-y: auto; margin-top: 16px; }
+  .msg { margin: 8px 0; padding: 8px 12px; border-radius: 6px; white-space: pre-wrap; }
+  .msg.user { background: #e8f0fe; margin-left: 15%; }
+  .msg.assistant { background: #f1f1f1; margin-right: 15%; }
+  .msg.error { background: #fdecea; color: #a33; }
+  .msg pre { background: #282c34; color: #e6e6e6; padding: 10px 12px; border-radius: 6px; overflow-x: auto; white-space: pre; margin: 8px 0; }
+  .msg pre code { font-family: "SFMono-Regular", Consolas, Menlo, monospace; font-size: 0.9rem; }
+  .msg code { font-family: "SFMono-Regular", Consolas, Menlo, monospace; background: #e2e2e2; padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
+  .msg pre code { background: none; padding: 0; }
+  form { display: flex; gap: 8px; margin-top: 12px; }
+  textarea { flex: 1; font-size: 1rem; padding: 8px; box-sizing: border-box; resize: vertical; min-height: 44px; }
+  button { padding: 0 20px; font-size: 1rem; cursor: pointer; }
+  .warn { color: #a33; margin-top: 12px; }
+</style>
+</head>
+<body>
+  <a class="back" href="/">← На главную</a>
+  <h1>Чат с ИИ</h1>
+
+  {% if not key_configured %}
+  <p class="warn">На сервере не настроен ключ ИИ-сервиса — чат не будет отвечать, пока ключ не добавлен.</p>
+  {% endif %}
+
+  <div id="log"></div>
+
+  <form id="form">
+    <textarea id="input" placeholder="Напишите сообщение..." required></textarea>
+    <button type="submit">Отправить</button>
+  </form>
+
+<script>
+const log = document.getElementById("log");
+const form = document.getElementById("form");
+const input = document.getElementById("input");
+const history = [];
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// простой markdown: блоки кода ```, инлайн `код`, **жирный**
+function renderMarkdown(text) {
+  const parts = text.split(/```(\w*)\n?([\s\S]*?)```/g);
+  let html = "";
+  for (let i = 0; i < parts.length; i += 3) {
+    const plain = parts[i] || "";
+    html += escapeHtml(plain)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    const lang = parts[i + 1];
+    const code = parts[i + 2];
+    if (code !== undefined) {
+      html += `<pre><code>${escapeHtml(code.replace(/\n$/, ""))}</code></pre>`;
+    }
+  }
+  return html;
+}
+
+function addBubble(role, text) {
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  if (role === "assistant") {
+    div.innerHTML = renderMarkdown(text);
+  } else {
+    div.textContent = text;
+  }
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+function updateBubble(div, text) {
+  div.innerHTML = renderMarkdown(text);
+  log.scrollTop = log.scrollHeight;
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  addBubble("user", text);
+  history.push({ role: "user", content: text });
+
+  const pending = addBubble("assistant", "...");
+
+  try {
+    const res = await fetch("/deep/api", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: history }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      pending.className = "msg error";
+      pending.textContent = data.description || data.message || ("Ошибка " + res.status);
+      return;
+    }
+    updateBubble(pending, data.reply);
+    history.push({ role: "assistant", content: data.reply });
+  } catch (err) {
+    pending.className = "msg error";
+    pending.textContent = "Сетевая ошибка: " + err;
+  }
+});
+</script>
+</body>
+</html>
