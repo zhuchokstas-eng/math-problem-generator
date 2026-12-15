@@ -17,7 +17,7 @@ AI_API_KEY = os.environ.get("AI_API_KEY")
 AI_API_URL = "https://api.deepseek.com/chat/completions"
 AI_MODEL = "deepseek-chat"
 MAX_CHAT_MESSAGES = 40
-MAX_MESSAGE_LEN = 4000
+MAX_MESSAGE_LEN = 20000
 
 MAX_SEED_LEN = 200
 
@@ -322,4 +322,4 @@ def deep_chat_api():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(host="0.0.0.0", debug=True, port=5000)

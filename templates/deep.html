@@ -16,9 +16,13 @@
   .msg pre code { font-family: "SFMono-Regular", Consolas, Menlo, monospace; font-size: 0.9rem; }
   .msg code { font-family: "SFMono-Regular", Consolas, Menlo, monospace; background: #e2e2e2; padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
   .msg pre code { background: none; padding: 0; }
-  form { display: flex; gap: 8px; margin-top: 12px; }
+  form { display: flex; gap: 8px; margin-top: 12px; align-items: flex-end; }
   textarea { flex: 1; font-size: 1rem; padding: 8px; box-sizing: border-box; resize: vertical; min-height: 44px; }
-  button { padding: 0 20px; font-size: 1rem; cursor: pointer; }
+  button { padding: 0 20px; font-size: 1rem; cursor: pointer; height: 44px; }
+  .attach { display: flex; flex-direction: column; gap: 4px; }
+  .attach label { border: 1px solid #ccc; border-radius: 4px; padding: 0 12px; height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 0.9rem; color: #444; }
+  .attach input[type=file] { display: none; }
+  #filename { font-size: 0.8rem; color: #666; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .warn { color: #a33; margin-top: 12px; }
 </style>
 </head>
@@ -33,7 +37,11 @@
   <div id="log"></div>
 
   <form id="form">
-    <textarea id="input" placeholder="Напишите сообщение..." required></textarea>
+    <textarea id="input" placeholder="Напишите сообщение..."></textarea>
+    <div class="attach">
+      <label for="file">📎 Файл<span id="filename"></span></label>
+      <input type="file" id="file" accept=".txt,.md,.py,.cpp,.c,.h,.js,.ts,.html,.css,.json,.csv,.tex,.log">
+    </div>
     <button type="submit">Отправить</button>
   </form>
 
@@ -41,7 +49,24 @@
 const log = document.getElementById("log");
 const form = document.getElementById("form");
 const input = document.getElementById("input");
+const fileInput = document.getElementById("file");
+const filenameLabel = document.getElementById("filename");
 const history = [];
+const MAX_FILE_CHARS = 15000;
+
+fileInput.addEventListener("change", () => {
+  const f = fileInput.files[0];
+  filenameLabel.textContent = f ? ": " + f.name : "";
+});
+
+function readFileAsText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(file);
+  });
+}
 
 function escapeHtml(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -86,10 +111,31 @@ function updateBubble(div, text) {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = input.value.trim();
-  if (!text) return;
+  const file = fileInput.files[0];
+  if (!text && !file) return;
+
+  let content = text;
+  let bubbleText = text;
+  if (file) {
+    let fileText;
+    try {
+      fileText = await readFileAsText(file);
+    } catch (err) {
+      addBubble("error", "Не удалось прочитать файл: " + err);
+      return;
+    }
+    if (fileText.length > MAX_FILE_CHARS) {
+      fileText = fileText.slice(0, MAX_FILE_CHARS) + "\n...(обрезано)";
+    }
+    content = `Файл «${file.name}»:\n\`\`\`\n${fileText}\n\`\`\`\n\n${text}`;
+    bubbleText = "📎 " + file.name + (text ? "\n" + text : "");
+  }
+
   input.value = "";
-  addBubble("user", text);
-  history.push({ role: "user", content: text });
+  fileInput.value = "";
+  filenameLabel.textContent = "";
+  addBubble("user", bubbleText);
+  history.push({ role: "user", content });
 
   const pending = addBubble("assistant", "...");
 

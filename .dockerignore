@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.git/
+.playwright-mcp/
+generated/
+flask.log
+program
+.output.tex
+output.aux
+output.log
+output.pdf
+output.tex
+*.pptx
+*.pdf
+.env
+.vscode/
+.claude/
